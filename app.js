@@ -7,6 +7,8 @@ let currentTopicId = null;
 let questionCounter = 0;
 let timerInterval = null;
 let timeRemaining = 0;
+let tabSwitchCount = 0;
+let trackTabSwitches = false;
 
 let topics = [];
 let tests = [];
@@ -71,6 +73,7 @@ async function loadStudentPanel() {
                             <p style="color: #666; font-size: 14px; margin-top: 5px;">
                                 Питань: ${test.questions.length}
                                 ${test.time_limit ? ` • Час: ${test.time_limit} хв` : ''}
+                                ${test.track_tab_switches ? ' • 🔍 Відстежується активність' : ''}
                             </p>
                         </div>
                     `).join('')}
@@ -85,6 +88,7 @@ async function loadStudentPanel() {
 
 async function startTest(testId, testTitle) {
     currentTestId = testId;
+    tabSwitchCount = 0;
     
     // Знаходимо тест
     let test = null;
@@ -92,6 +96,8 @@ async function startTest(testId, testTitle) {
         test = topic.tests.find(t => t.id === testId);
         if (test) break;
     }
+    
+    trackTabSwitches = test.track_tab_switches || false;
     
     document.getElementById('testTitle').textContent = testTitle;
     document.getElementById('studentScreen').classList.add('hidden');
@@ -119,7 +125,49 @@ async function startTest(testId, testTitle) {
         startTimer(test.time_limit);
     }
     
+    // Запуск відстеження вкладки
+    if (trackTabSwitches) {
+        startTabTracking();
+    }
+    
     document.getElementById('testScreen').classList.remove('hidden');
+}
+
+function startTabTracking() {
+    const counterDiv = document.getElementById('tabSwitchCounter');
+    counterDiv.classList.remove('hidden');
+    updateTabSwitchDisplay();
+    
+    window.addEventListener('blur', handleTabSwitch);
+    window.addEventListener('visibilitychange', handleVisibilityChange);
+}
+
+function stopTabTracking() {
+    window.removeEventListener('blur', handleTabSwitch);
+    window.removeEventListener('visibilitychange', handleVisibilityChange);
+    document.getElementById('tabSwitchCounter').classList.add('hidden');
+}
+
+function handleTabSwitch() {
+    if (trackTabSwitches) {
+        tabSwitchCount++;
+        updateTabSwitchDisplay();
+    }
+}
+
+function handleVisibilityChange() {
+    if (trackTabSwitches && document.hidden) {
+        tabSwitchCount++;
+        updateTabSwitchDisplay();
+    }
+}
+
+function updateTabSwitchDisplay() {
+    const display = document.getElementById('tabSwitchCounter');
+    display.textContent = `Покидань: ${tabSwitchCount}`;
+    if (tabSwitchCount > 0) {
+        display.classList.add('warning');
+    }
 }
 
 function startTimer(minutes) {
@@ -163,6 +211,7 @@ function stopTimer() {
 
 async function submitTest() {
     stopTimer();
+    stopTabTracking();
     
     let test = null;
     for (let topic of topics) {
@@ -181,7 +230,8 @@ async function submitTest() {
         body: JSON.stringify({ 
             username: currentUser, 
             test_id: currentTestId,
-            answers 
+            answers,
+            tab_switches: tabSwitchCount
         })
     });
     
@@ -194,6 +244,8 @@ async function submitTest() {
 
 function backToTopics() {
     stopTimer();
+    stopTabTracking();
+    tabSwitchCount = 0;
     document.getElementById('testScreen').classList.add('hidden');
     document.getElementById('resultScreen').classList.add('hidden');
     loadStudentPanel();
@@ -542,6 +594,7 @@ async function loadAdminTests() {
                 <h3>${test.title}</h3>
                 <p>Питань: ${test.questions.length}</p>
                 ${test.time_limit ? `<p>Ліміт часу: ${test.time_limit} хв</p>` : '<p>Без ліміту часу</p>'}
+                ${test.track_tab_switches ? '<p>🔍 Відстеження вкладки увімкнено</p>' : ''}
                 <button class="small danger" onclick="deleteTest(${test.id})">Видалити</button>
             `;
             testsDiv.appendChild(testCard);
@@ -562,6 +615,7 @@ function cancelCreateTest() {
     document.getElementById('adminScreen').classList.remove('hidden');
     document.getElementById('testTitleInput').value = '';
     document.getElementById('testTimeLimitInput').value = '0';
+    document.getElementById('trackTabSwitchesInput').checked = false;
 }
 
 function addQuestion() {
@@ -609,6 +663,7 @@ function removeQuestion(id) {
 async function saveTest() {
     const title = document.getElementById('testTitleInput').value.trim();
     const timeLimit = parseInt(document.getElementById('testTimeLimitInput').value) || 0;
+    const trackTabSwitchesEnabled = document.getElementById('trackTabSwitchesInput').checked;
     
     if (!title) {
         alert('Введіть назву тесту');
@@ -649,7 +704,12 @@ async function saveTest() {
     await fetch(`${API_URL}/admin/tests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, questions, time_limit: timeLimit })
+        body: JSON.stringify({ 
+            title, 
+            questions, 
+            time_limit: timeLimit,
+            track_tab_switches: trackTabSwitchesEnabled
+        })
     });
 
     cancelCreateTest();
@@ -684,6 +744,7 @@ async function loadResults() {
             resultCard.innerHTML = `
                 <strong>${result.username}</strong> - ${result.test_title}<br>
                 Результат: ${result.score} / ${result.total}<br>
+                ${result.tab_switches !== undefined ? `Покидань вкладки: <span style="color: ${result.tab_switches > 0 ? '#e74c3c' : '#27ae60'}; font-weight: bold;">${result.tab_switches}</span><br>` : ''}
                 Дата: ${new Date(result.timestamp).toLocaleString('uk-UA')}
             `;
             resultsDiv.appendChild(resultCard);
@@ -706,6 +767,8 @@ function hideAllScreens() {
 function logout() {
     currentUser = null;
     currentRole = null;
+    stopTimer();
+    stopTabTracking();
     
     ['studentScreen', 'testScreen', 'resultScreen', 'adminScreen',
      'createGroupModal', 'manageGroupModal', 'createTopicModal',

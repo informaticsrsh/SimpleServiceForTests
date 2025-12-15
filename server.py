@@ -212,6 +212,7 @@ def get_student_topics():
                         'id': test['id'],
                         'title': test['title'],
                         'time_limit': test.get('time_limit', 0),
+                        'track_tab_switches': test.get('track_tab_switches', False),
                         'questions': []
                     }
                     
@@ -243,6 +244,7 @@ def create_test():
         'title': data.get('title'),
         'questions': data.get('questions'),
         'time_limit': data.get('time_limit', 0),  # в хвилинах, 0 = без ліміту
+        'track_tab_switches': data.get('track_tab_switches', False),
         'created_at': datetime.now().isoformat()
     }
     test_id_counter += 1
@@ -285,7 +287,8 @@ def submit_test():
         'score': score,
         'total': len(test['questions']),
         'timestamp': datetime.now().isoformat(),
-        'answers': answers
+        'answers': answers,
+        'tab_switches': data.get('tab_switches', 0)
     }
     results.append(result)
     
