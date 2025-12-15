@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система тестування</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1, h2, h3 { color: #667eea; margin-bottom: 15px; }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: 600;
+        }
+        input[type="text"], input[type="password"], input[type="number"], textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border 0.3s;
+            font-family: inherit;
+        }
+        textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        button {
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        button.secondary {
+            background: #6c757d;
+        }
+        button.secondary:hover {
+            background: #5a6268;
+        }
+        button.danger {
+            background: #e74c3c;
+        }
+        button.danger:hover {
+            background: #c0392b;
+        }
+        button.small {
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        .question {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .option {
+            display: block;
+            padding: 10px;
+            margin: 8px 0;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .option:hover {
+            border-color: #667eea;
+        }
+        .option input[type="radio"] {
+            margin-right: 10px;
+        }
+        .card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+        .card h3 {
+            margin-bottom: 10px;
+        }
+        .score {
+            font-size: 48px;
+            color: #667eea;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .hidden { display: none; }
+        .error {
+            color: #e74c3c;
+            margin-top: 10px;
+        }
+        .logout {
+            background: #e74c3c;
+            margin-bottom: 20px;
+        }
+        .logout:hover {
+            background: #c0392b;
+        }
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+            flex-wrap: wrap;
+        }
+        .tab {
+            padding: 12px 24px;
+            background: transparent;
+            color: #666;
+            border: none;
+            border-radius: 0;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin: 0;
+        }
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+        .question-builder {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        .option-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        .option-input input[type="text"] {
+            flex: 1;
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #667eea;
+            color: white;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        .timer {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            z-index: 1000;
+        }
+        .timer.warning {
+            color: #e74c3c;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .topic-section {
+            border: 2px solid #e0e0e0;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .test-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border: 2px solid #e0e0e0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .test-item:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: white;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Екран логіну -->
+        <div id="loginScreen">
+            <h1>Вхід до системи</h1>
+            <div class="form-group">
+                <label>Логін:</label>
+                <input type="text" id="username" placeholder="Введіть логін">
+            </div>
+            <div class="form-group">
+                <label>Пароль:</label>
+                <input type="password" id="password" placeholder="Введіть пароль">
+            </div>
+            <button onclick="login()">Увійти</button>
+            <div id="loginError" class="error hidden"></div>
+            <p style="margin-top: 20px; color: #666; font-size: 14px;">
+                admin/admin123, student1/pass123, student2/pass123
+            </p>
+        </div>
+
+        <!-- Екран студента -->
+        <div id="studentScreen" class="hidden">
+            <button class="logout" onclick="logout()">Вийти</button>
+            <h1>Мої теми</h1>
+            <div id="topicsList"></div>
+        </div>
+
+        <!-- Екран проходження тесту -->
+        <div id="testScreen" class="hidden">
+            <div id="timerDisplay" class="timer hidden"></div>
+            <button class="secondary" onclick="backToTopics()">← Назад</button>
+            <h1 id="testTitle"></h1>
+            <div id="questions"></div>
+            <button onclick="submitTest()">Відправити відповіді</button>
+        </div>
+
+        <!-- Екран результату -->
+        <div id="resultScreen" class="hidden">
+            <button class="secondary" onclick="backToTopics()">← До тем</button>
+            <h1>Ваш результат</h1>
+            <div class="score" id="studentScore"></div>
+        </div>
+
+        <!-- Екран адміністратора -->
+        <div id="adminScreen" class="hidden">
+            <button class="logout" onclick="logout()">Вийти</button>
+            <h1>Панель адміністратора</h1>
+            
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('groups')">Групи</button>
+                <button class="tab" onclick="switchTab('topics')">Теми</button>
+                <button class="tab" onclick="switchTab('tests')">Тести</button>
+                <button class="tab" onclick="switchTab('results')">Результати</button>
+            </div>
+
+            <!-- Вкладка груп -->
+            <div id="groupsTab">
+                <button onclick="showCreateGroup()">+ Створити групу</button>
+                <div id="groupsList"></div>
+            </div>
+
+            <!-- Вкладка тем -->
+            <div id="topicsTab" class="hidden">
+                <button onclick="showCreateTopic()">+ Створити тему</button>
+                <div id="adminTopicsList"></div>
+            </div>
+
+            <!-- Вкладка тестів -->
+            <div id="testsTab" class="hidden">
+                <button onclick="showCreateTest()">+ Створити тест</button>
+                <div id="adminTestsList"></div>
+            </div>
+
+            <!-- Вкладка результатів -->
+            <div id="resultsTab" class="hidden">
+                <div id="allResults"></div>
+            </div>
+        </div>
+
+        <!-- Модальне вікно створення групи -->
+        <div id="createGroupModal" class="hidden">
+            <button class="secondary" onclick="cancelCreateGroup()">← Назад</button>
+            <h2>Створення групи</h2>
+            <div class="form-group">
+                <label>Назва групи:</label>
+                <input type="text" id="groupNameInput" placeholder="Введіть назву">
+            </div>
+            <button onclick="saveGroup()">Створити</button>
+        </div>
+
+        <!-- Модальне вікно керування групою -->
+        <div id="manageGroupModal" class="hidden">
+            <button class="secondary" onclick="closeManageGroup()">← Назад</button>
+            <h2 id="manageGroupTitle"></h2>
+            
+            <h3>Студенти в групі:</h3>
+            <div id="groupStudentsList"></div>
+            
+            <h3 style="margin-top: 20px;">Додати студента:</h3>
+            <select id="addStudentSelect"></select>
+            <button onclick="addStudentToGroup()">Додати</button>
+            
+            <h3 style="margin-top: 20px;">Теми групи:</h3>
+            <div id="groupTopicsList"></div>
+            
+            <h3 style="margin-top: 20px;">Додати тему:</h3>
+            <select id="addTopicSelect"></select>
+            <button onclick="addTopicToGroup()">Додати</button>
+        </div>
+
+        <!-- Модальне вікно створення теми -->
+        <div id="createTopicModal" class="hidden">
+            <button class="secondary" onclick="cancelCreateTopic()">← Назад</button>
+            <h2>Створення теми</h2>
+            <div class="form-group">
+                <label>Назва теми:</label>
+                <input type="text" id="topicNameInput" placeholder="Введіть назву">
+            </div>
+            <div class="form-group">
+                <label>Опис:</label>
+                <textarea id="topicDescInput" placeholder="Введіть опис"></textarea>
+            </div>
+            <button onclick="saveTopic()">Створити</button>
+        </div>
+
+        <!-- Модальне вікно керування темою -->
+        <div id="manageTopicModal" class="hidden">
+            <button class="secondary" onclick="closeManageTopic()">← Назад</button>
+            <h2 id="manageTopicTitle"></h2>
+            <p id="manageTopicDesc"></p>
+            
+            <h3 style="margin-top: 20px;">Тести в темі:</h3>
+            <div id="topicTestsList"></div>
+            
+            <h3 style="margin-top: 20px;">Додати тест:</h3>
+            <select id="addTestSelect"></select>
+            <button onclick="addTestToTopic()">Додати</button>
+        </div>
+
+        <!-- Екран створення тесту -->
+        <div id="createTestScreen" class="hidden">
+            <button class="secondary" onclick="cancelCreateTest()">← Назад</button>
+            <h1>Створення тесту</h1>
+            
+            <div class="form-group">
+                <label>Назва тесту:</label>
+                <input type="text" id="testTitleInput" placeholder="Введіть назву">
+            </div>
+
+            <div class="form-group">
+                <label>Ліміт часу (хвилин):</label>
+                <input type="number" id="testTimeLimitInput" placeholder="0 = без ліміту" min="0" value="0">
+            </div>
+
+            <h2>Питання:</h2>
+            <div id="questionsBuilder"></div>
+            
+            <button onclick="addQuestion()">+ Додати питання</button>
+            <button onclick="saveTest()">Зберегти тест</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
