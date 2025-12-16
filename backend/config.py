@@ -3,6 +3,6 @@ class Config:
     PORT = 5000
     HOST = '0.0.0.0'
     
-    # Буде додано пізніше
-    # SECRET_KEY = 'your-secret-key'
-    # DATABASE_URI = 'sqlite:///tests.db'
+    # База даних
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///tests.db'
+    SQLALCHEMY_TRACK_MODIFICATIONS = False

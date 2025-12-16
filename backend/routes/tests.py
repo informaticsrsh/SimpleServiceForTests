@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
-from backend.data_store import tests, topics, groups, users, results, get_next_id
+from backend.models import Test, Topic, Group, User, Result
+from backend.database import db
 
 tests_bp = Blueprint('tests', __name__, url_prefix='/api')
 
@@ -9,47 +9,36 @@ tests_bp = Blueprint('tests', __name__, url_prefix='/api')
 def get_student_topics():
     username = request.args.get('username')
     
-    if username not in users:
+    user = User.query.filter_by(username=username).first()
+    if not user:
         return jsonify([])
     
-    user_groups = users[username].get('groups', [])
+    user_groups = user.groups
     available_topic_ids = set()
     
-    for group in groups:
-        if group['id'] in user_groups:
-            available_topic_ids.update(group['topics'])
+    # Збираємо всі topic_id з груп користувача
+    for group_id in user_groups:
+        group = Group.query.get(group_id)
+        if group:
+            available_topic_ids.update(group.topics)
     
+    # Формуємо відповідь з темами та тестами
     available_topics = []
-    for topic in topics:
-        if topic['id'] in available_topic_ids:
+    for topic_id in available_topic_ids:
+        topic = Topic.query.get(topic_id)
+        if topic:
             topic_data = {
-                'id': topic['id'],
-                'name': topic['name'],
-                'description': topic['description'],
+                'id': topic.id,
+                'name': topic.name,
+                'description': topic.description,
                 'tests': []
             }
             
-            # Додаємо тести до теми (без правильних відповідей)
-            for test_id in topic['tests']:
-                test = next((t for t in tests if t['id'] == test_id), None)
+            # Додаємо тести (без правильних відповідей)
+            for test_id in topic.tests:
+                test = Test.query.get(test_id)
                 if test:
-                    test_copy = {
-                        'id': test['id'],
-                        'title': test['title'],
-                        'time_limit': test.get('time_limit', 0),
-                        'track_tab_switches': test.get('track_tab_switches', False),
-                        'questions': []
-                    }
-                    
-                    for q in test['questions']:
-                        question_copy = {
-                            'id': q['id'],
-                            'question': q['question'],
-                            'options': q['options'].copy()
-                        }
-                        test_copy['questions'].append(question_copy)
-                    
-                    topic_data['tests'].append(test_copy)
+                    topic_data['tests'].append(test.to_dict(include_answers=False))
             
             available_topics.append(topic_data)
     
@@ -62,61 +51,72 @@ def submit_test():
     test_id = data.get('test_id')
     answers = data.get('answers')
     
-    test = next((t for t in tests if t['id'] == test_id), None)
+    test = Test.query.get(test_id)
     if not test:
         return jsonify({'success': False, 'message': 'Тест не знайдено'}), 404
     
+    # Підрахунок балів
     score = 0
+    questions = test.questions
     for i, answer in enumerate(answers):
-        if i < len(test['questions']) and answer == test['questions'][i]['correct']:
+        if i < len(questions) and answer == questions[i]['correct']:
             score += 1
     
-    result = {
-        'username': username,
-        'test_id': test_id,
-        'test_title': test['title'],
-        'score': score,
-        'total': len(test['questions']),
-        'timestamp': datetime.now().isoformat(),
-        'answers': answers,
-        'tab_switches': data.get('tab_switches', 0)
-    }
-    results.append(result)
+    # Зберігаємо результат
+    result = Result(
+        username=username,
+        test_id=test_id,
+        test_title=test.title,
+        score=score,
+        total=len(questions),
+        answers=answers,
+        tab_switches=data.get('tab_switches', 0)
+    )
+    db.session.add(result)
+    db.session.commit()
     
     return jsonify({
         'success': True,
         'score': score,
-        'total': len(test['questions'])
+        'total': len(questions)
     })
 
 # === АДМІНІСТРАТИВНІ ЕНДПОІНТИ ===
 @tests_bp.route('/admin/tests', methods=['GET'])
 def get_admin_tests():
-    return jsonify(tests)
+    tests = Test.query.all()
+    return jsonify([t.to_dict(include_answers=True) for t in tests])
 
 @tests_bp.route('/admin/tests', methods=['POST'])
 def create_test():
     data = request.json
     
-    new_test = {
-        'id': get_next_id('test_id'),
-        'title': data.get('title'),
-        'questions': data.get('questions'),
-        'time_limit': data.get('time_limit', 0),
-        'track_tab_switches': data.get('track_tab_switches', False),
-        'created_at': datetime.now().isoformat()
-    }
-    tests.append(new_test)
+    new_test = Test(
+        title=data.get('title'),
+        questions=data.get('questions'),
+        time_limit=data.get('time_limit', 0),
+        track_tab_switches=data.get('track_tab_switches', False)
+    )
+    db.session.add(new_test)
+    db.session.commit()
     
-    return jsonify({'success': True, 'test': new_test})
+    return jsonify({'success': True, 'test': new_test.to_dict()})
 
 @tests_bp.route('/admin/tests/<int:test_id>', methods=['DELETE'])
 def delete_test(test_id):
-    tests[:] = [t for t in tests if t['id'] != test_id]
+    test = Test.query.get(test_id)
+    if not test:
+        return jsonify({'success': False, 'message': 'Тест не знайдено'}), 404
     
     # Видаляємо тест з тем
+    topics = Topic.query.all()
     for topic in topics:
-        if test_id in topic['tests']:
-            topic['tests'].remove(test_id)
+        tests = topic.tests
+        if test_id in tests:
+            tests.remove(test_id)
+            topic.tests = tests
+    
+    db.session.delete(test)
+    db.session.commit()
     
     return jsonify({'success': True})

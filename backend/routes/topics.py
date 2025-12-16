@@ -1,36 +1,43 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
-from backend.data_store import topics, groups, get_next_id
+from backend.models import Topic, Group
+from backend.database import db
 
 topics_bp = Blueprint('topics', __name__, url_prefix='/api/admin')
 
 @topics_bp.route('/topics', methods=['GET'])
 def get_admin_topics():
-    return jsonify(topics)
+    topics = Topic.query.all()
+    return jsonify([t.to_dict() for t in topics])
 
 @topics_bp.route('/topics', methods=['POST'])
 def create_topic():
     data = request.json
     
-    new_topic = {
-        'id': get_next_id('topic_id'),
-        'name': data.get('name'),
-        'description': data.get('description', ''),
-        'tests': [],
-        'created_at': datetime.now().isoformat()
-    }
-    topics.append(new_topic)
+    new_topic = Topic(
+        name=data.get('name'),
+        description=data.get('description', '')
+    )
+    db.session.add(new_topic)
+    db.session.commit()
     
-    return jsonify({'success': True, 'topic': new_topic})
+    return jsonify({'success': True, 'topic': new_topic.to_dict()})
 
 @topics_bp.route('/topics/<int:topic_id>', methods=['DELETE'])
 def delete_topic(topic_id):
-    topics[:] = [t for t in topics if t['id'] != topic_id]
+    topic = Topic.query.get(topic_id)
+    if not topic:
+        return jsonify({'success': False, 'message': 'Тема не знайдена'}), 404
     
     # Видаляємо тему з груп
+    groups = Group.query.all()
     for group in groups:
-        if topic_id in group['topics']:
-            group['topics'].remove(topic_id)
+        topics = group.topics
+        if topic_id in topics:
+            topics.remove(topic_id)
+            group.topics = topics
+    
+    db.session.delete(topic)
+    db.session.commit()
     
     return jsonify({'success': True})
 
@@ -39,19 +46,26 @@ def add_test_to_topic(topic_id):
     data = request.json
     test_id = data.get('test_id')
     
-    topic = next((t for t in topics if t['id'] == topic_id), None)
+    topic = Topic.query.get(topic_id)
     if not topic:
         return jsonify({'success': False, 'message': 'Тема не знайдена'}), 404
     
-    if test_id not in topic['tests']:
-        topic['tests'].append(test_id)
+    tests = topic.tests
+    if test_id not in tests:
+        tests.append(test_id)
+        topic.tests = tests
+        db.session.commit()
     
     return jsonify({'success': True})
 
 @topics_bp.route('/topics/<int:topic_id>/tests/<int:test_id>', methods=['DELETE'])
 def remove_test_from_topic(topic_id, test_id):
-    topic = next((t for t in topics if t['id'] == topic_id), None)
-    if topic and test_id in topic['tests']:
-        topic['tests'].remove(test_id)
+    topic = Topic.query.get(topic_id)
+    if topic:
+        tests = topic.tests
+        if test_id in tests:
+            tests.remove(test_id)
+            topic.tests = tests
+            db.session.commit()
     
     return jsonify({'success': True})

@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-from backend.data_store import results, users
+from backend.models import Result, User
+from backend.database import db
 
 results_bp = Blueprint('results', __name__, url_prefix='/api')
 
@@ -9,18 +10,19 @@ def get_results():
     role = request.args.get('role')
     
     if role == 'admin':
-        return jsonify(results)
+        results = Result.query.order_by(Result.timestamp.desc()).all()
+        return jsonify([r.to_dict() for r in results])
     else:
-        user_results = [r for r in results if r['username'] == username]
-        return jsonify(user_results)
+        results = Result.query.filter_by(username=username).order_by(Result.timestamp.desc()).all()
+        return jsonify([r.to_dict() for r in results])
 
 @results_bp.route('/admin/users', methods=['GET'])
 def get_users():
+    users = User.query.filter_by(role='student').all()
     user_list = []
-    for username, data in users.items():
-        if data['role'] == 'student':
-            user_list.append({
-                'username': username,
-                'groups': data.get('groups', [])
-            })
+    for user in users:
+        user_list.append({
+            'username': user.username,
+            'groups': user.groups
+        })
     return jsonify(user_list)

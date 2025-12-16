@@ -1,6 +1,7 @@
 from flask import Flask, send_from_directory
 from flask_cors import CORS
 from backend.config import Config
+from backend.database import init_db
 from backend.routes.auth import auth_bp
 from backend.routes.groups import groups_bp
 from backend.routes.topics import topics_bp
@@ -16,6 +17,9 @@ def create_app():
     app.config.from_object(Config)
     
     CORS(app)
+    
+    # Ініціалізуємо базу даних
+    init_db(app)
     
     # Реєструємо blueprints
     app.register_blueprint(auth_bp)

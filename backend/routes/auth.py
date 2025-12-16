@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-from backend.data_store import users
+from backend.models import User
+from backend.database import db
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api')
 
@@ -9,11 +10,13 @@ def login():
     username = data.get('username')
     password = data.get('password')
     
-    if username in users and users[username]['password'] == password:
+    user = User.query.filter_by(username=username).first()
+    
+    if user and user.password == password:
         return jsonify({
             'success': True,
-            'role': users[username]['role'],
-            'username': username,
-            'groups': users[username].get('groups', [])
+            'role': user.role,
+            'username': user.username,
+            'groups': user.groups
         })
     return jsonify({'success': False, 'message': 'Невірний логін або пароль'}), 401
