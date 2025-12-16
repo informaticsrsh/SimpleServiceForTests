@@ -35,4 +35,4 @@ echo ""
 (sleep 2 && open http://localhost:5000 2>/dev/null) &
 
 echo "[3/3] Сервер працює..."
-python3 server.py
+python3 run.py

@@ -43,6 +43,6 @@ echo.
 start /min cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:5000"
 
 echo [3/3] Server is running...
-python server.py
+python run.py
 
 pause

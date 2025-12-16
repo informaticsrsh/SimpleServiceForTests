@@ -56,10 +56,26 @@ http://localhost:5000
 
 ## Структура проекту
 
-- `server.py` - Flask сервер з API
+### Backend (Python/Flask)
+- `backend/` - Серверна частина
+  - `app.py` - Flask додаток з blueprints
+  - `config.py` - Конфігурація
+  - `data_store.py` - Тимчасове сховище
+  - `routes/` - API ендпоінти
+- `run.py` - Запуск сервера
+
+### Frontend (JavaScript ES6)
+- `frontend/js/` - Клієнтська частина
+  - `api/` - HTTP клієнти
+  - `modules/` - Бізнес-логіка
+  - `utils/` - Утиліти
 - `index.html` - HTML інтерфейс
-- `app.js` - JavaScript логіка клієнта
+
+### Інше
 - `requirements.txt` - Python залежності
+- `REFACTORING.md` - Детальна інформація про структуру
+
+**Примітка:** Старі файли `server.py` та `app.js` залишені для історії
 
 ## Використання
 
